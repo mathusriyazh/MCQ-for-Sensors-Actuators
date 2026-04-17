@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MCQ Selector from Word</title>
+    <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+</head>
+<body>
+
+<h2>Upload Word File (.docx)</h2>
+<input type="file" id="fileInput" accept=".docx">
+
+<br><br>
+
+<h2>Enter Register Number</h2>
+<input type="text" id="regNo" placeholder="Enter Register No">
+<button onclick="generateQuestions()">Submit</button>
+
+<h3>Selected Questions:</h3>
+<div id="questions"></div>
+
+<script>
+
+let allQuestions = [];
+
+// Read Word file
+document.getElementById("fileInput").addEventListener("change", function(event) {
+    let file = event.target.files[0];
+
+    let reader = new FileReader();
+    reader.onload = function(event) {
+        let arrayBuffer = event.target.result;
+
+        mammoth.extractRawText({arrayBuffer: arrayBuffer})
+            .then(function(result) {
+                let text = result.value;
+
+                // Split lines
+                let lines = text.split("\n").map(l => l.trim()).filter(l => l !== "");
+
+                let currentQuestion = "";
+                allQuestions = [];
+
+                lines.forEach(line => {
+                    // If line starts with number → new question
+                    if (/^\d+\./.test(line)) {
+                        if (currentQuestion !== "") {
+                            allQuestions.push(currentQuestion);
+                        }
+                        currentQuestion = line;
+                    } else {
+                        currentQuestion += "<br>" + line;
+                    }
+                });
+
+                // Push last question
+                if (currentQuestion !== "") {
+                    allQuestions.push(currentQuestion);
+                }
+
+                alert("Loaded " + allQuestions.length + " questions properly!");
+            });
+    };
+
+    reader.readAsArrayBuffer(file);
+});
+
+// Seed generator
+function getSeed(regNo) {
+    let seed = 0;
+    for (let i = 0; i < regNo.length; i++) {
+        seed += regNo.charCodeAt(i);
+    }
+    return seed;
+}
+
+// Seeded random
+function seededRandom(seed) {
+    let x = Math.sin(seed) * 10000;
+    return x - Math.floor(x);
+}
+
+// Generate 5 questions
+function generateQuestions() {
+    let regNo = document.getElementById("regNo").value;
+
+    if (regNo === "") {
+        alert("Enter Register Number");
+        return;
+    }
+
+    if (allQuestions.length === 0) {
+        alert("Upload Word file first!");
+        return;
+    }
+
+    let selected = [];
+    let usedIndexes = [];
+    let seed = getSeed(regNo);
+
+    while (selected.length < 5) {
+        seed++;
+        let rand = Math.floor(seededRandom(seed) * allQuestions.length);
+
+        if (!usedIndexes.includes(rand)) {
+            usedIndexes.push(rand);
+            selected.push(allQuestions[rand]);
+        }
+    }
+
+    // Display properly
+    let output = "";
+    selected.forEach((q, i) => {
+        output += "<p><b>" + (i + 1) + ".</b> " + q + "</p><hr>";
+    });
+
+    document.getElementById("questions").innerHTML = output;
+}
+
+</script>
+
+</body>
+</html>
